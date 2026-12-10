@@ -1,0 +1,605 @@
+AI CONSTRUCTION TAKEOFF INTEGRATION - PROJECT PROPOSAL
+======================================================
+
+Project: EZ Estimater AI Construction Takeoff
+Prepared for: Project Manager
+Purpose: Add construction-plan takeoff automation to the existing Laravel estimating system
+
+
+1. EXECUTIVE SUMMARY
+====================
+
+We want users to upload construction drawing PDFs and receive suggested quantities such as counts, lengths, areas, and volumes. The estimator will review and approve these results before they enter the existing estimate sheets.
+
+The current EZ Estimater system already manages code-book items, quantities, material prices, labor prices, miscellaneous costs, markups, taxes, and estimate totals. These existing pricing functions should remain the source of truth.
+
+We should not build or train a complete computer-vision system during the first release. Our current development hardware also does not have a suitable AI GPU. The recommended approach is to integrate a third-party construction takeoff API and run the application, database, and review workflow in our Laravel system.
+
+
+2. TARGET USER WORKFLOW
+=======================
+
+1. User creates or opens an estimate.
+2. User creates a takeoff project linked to that estimate.
+3. User uploads a construction PDF.
+4. Laravel validates and privately stores the PDF.
+5. Laravel creates a background processing job.
+6. Laravel submits the PDF, or a temporary signed URL, to the takeoff provider.
+7. The provider processes the drawing asynchronously.
+8. Laravel receives a webhook or checks the provider's job status.
+9. Laravel retrieves counts, lengths, areas, volumes, units, page references, and geometry as JSON.
+10. Laravel converts the provider response into our internal standard format.
+11. The estimator sees measurements highlighted over the drawing.
+12. The estimator approves, edits, rejects, or manually adds measurements.
+13. Approved measurements are matched to the company's existing code-book items.
+14. Approved quantities are transferred to estimate sheets.
+15. The existing EstimateService calculates material, labor, miscellaneous costs, markup, tax, and final estimate totals.
+
+Important: AI/provider results must never create a final customer price without estimator approval.
+
+
+3. RECOMMENDED THIRD-PARTY API
+==============================
+
+Preferred proof-of-concept provider: Kreo Core Platform API
+
+Reason for recommendation:
+
+- Programmatic upload of PDF, DWG, and DXF files
+- Programmatic project creation
+- JSON retrieval of measurements
+- Support for length, area, and count results
+- Geometry/coordinate data for displaying measurement highlights
+- Intended for integration with estimating and ERP systems
+
+Official information:
+https://www.kreo.net/news-2d-takeoff/core-platform-api-programmatic-access-and-project-management
+
+Kreo must be treated as the preferred provider for evaluation, not as an irreversible dependency. The Laravel implementation must use a TakeoffProvider interface so another provider can be added later.
+
+Potential alternatives requiring commercial/API confirmation:
+
+- STACK: Request current enterprise API documentation and commercial access.
+- Togal.AI: Confirm partner API, automated PDF processing, JSON results, geometry, webhooks, and SaaS resale rights.
+- Autodesk Platform Services: Suitable when takeoff inventory already exists in Autodesk or when Revit/AEC model data is available. It may not provide a simple general-purpose "upload PDF and generate complete AI takeoff" endpoint.
+- AnchorGrid: Useful for specialized drawing intelligence, such as door detection and schedule extraction, but it may not cover a complete multi-trade takeoff by itself.
+
+
+4. INFORMATION REQUIRED FROM THE API PROVIDER
+=============================================
+
+Before signing a contract, obtain written answers and technical documentation for the following:
+
+1. Can our Laravel application upload PDFs through an API?
+2. Can the provider accept private temporary signed URLs instead of public files?
+3. Does it automatically perform takeoff, or only return takeoffs created manually in its application?
+4. Which trades are supported?
+5. Which measurement types are supported: count, length, area, and volume?
+6. Does every result include the source page number?
+7. Does every result include drawing coordinates or geometry for highlighting?
+8. Does the API return confidence scores?
+9. Does the API detect or return drawing scale?
+10. Does it support multi-page plan sets?
+11. Does it provide job-status polling?
+12. Does it provide signed webhooks on completion or failure?
+13. What are the file-size and page-count limits?
+14. What are the API rate limits?
+15. What is the average processing time per page and plan set?
+16. What is the pricing model: per page, project, API call, or subscription?
+17. Is API access priced separately from the normal product subscription?
+18. Can we display and resell results within our SaaS product?
+19. Can we store the returned results and geometry permanently?
+20. How long does the provider retain customer drawings?
+21. Can drawings and results be deleted through the API?
+22. Are customer drawings used for model training?
+23. Which countries/regions store the data?
+24. Are support, uptime commitments, and a service-level agreement available?
+25. Can the provider supply a sandbox key, OpenAPI specification, Postman collection, and sample JSON?
+
+
+5. PROOF-OF-CONCEPT REQUIREMENTS
+===============================
+
+Do not purchase a long-term contract before completing a proof of concept.
+
+The provider should process 10 to 20 real plan sets selected from our target customers. The sample must include architectural, structural, and MEP drawings where possible.
+
+Evaluate:
+
+- Correct item detection
+- Missing item rate
+- Duplicate/false item rate
+- Quantity accuracy
+- Scale accuracy
+- Unit accuracy
+- Page-reference accuracy
+- Geometry/highlight accuracy
+- Supported trade coverage
+- Processing time
+- API reliability
+- Cost per project
+- Time required for estimator corrections
+
+Suggested acceptance targets for the proof of concept:
+
+- At least 90% detection of agreed common item types
+- Counts within agreed tolerance after estimator review
+- Length and area measurements generally within 5% to 10% after scale confirmation
+- Every imported result includes a source page
+- Geometry is accurate enough for visual verification
+- No unapproved measurement reaches the estimate sheet
+- At least 50% reduction in estimator takeoff time for supported items
+
+Accuracy targets must be agreed per trade. One accuracy percentage should not be used for every construction item.
+
+
+6. REQUIRED DEVELOPMENT RESOURCES
+=================================
+
+Minimum MVP team:
+
+1. Project Manager / Product Owner - part time
+   - Confirm scope and supported workflows
+   - Coordinate provider contract and access
+   - Maintain backlog, timeline, and acceptance criteria
+
+2. Laravel Backend Developer - full time
+   - Database, APIs, queues, provider adapter, webhooks, authorization, code matching, estimate transfer, and usage tracking
+
+3. Frontend Developer - full time
+   - PDF viewer, page navigation, zoom/pan, measurement overlays, approval workflow, manual measurement tools, and error/status screens
+
+4. QA Engineer / Construction Takeoff Tester - part time initially, increasing before release
+   - Functional, security, provider-failure, quantity, unit, duplicate-transfer, and regression testing
+
+5. Construction Estimator / Subject-Matter Expert - part time
+   - Supply representative drawings and verified takeoffs
+   - Define trade rules, units, waste factors, and acceptable tolerances
+   - Review provider accuracy
+
+Recommended additional support:
+
+- DevOps/Cloud Engineer - part time for object storage, queues, deployment, monitoring, secrets, backups, and production scaling
+- UI/UX Designer - short engagement for the takeoff review screen
+- Security/Legal review - provider agreement, customer drawing privacy, retention, and SaaS resale rights
+
+No machine-learning engineer is required for the initial third-party API integration. A machine-learning/computer-vision team would be required only if we later decide to build and train our own detection models.
+
+
+7. REQUIRED TECHNICAL RESOURCES
+===============================
+
+Development:
+
+- Existing Laravel application and MySQL database
+- Redis for queues and caching
+- Laravel queue worker
+- Local or test object storage
+- Provider sandbox account and API key
+- Test plan PDFs with verified expected takeoffs
+- A frontend application or web module for the plan viewer
+
+Production:
+
+- Laravel API server
+- MySQL database
+- Redis
+- One or more queue workers
+- Private S3-compatible object storage
+- HTTPS domain
+- Secret management for provider credentials
+- Monitoring and error reporting
+- Scheduled tasks for provider job polling
+- Log retention and database backups
+- Antivirus/malware scanning for uploads, if available
+
+Suggested starting cloud size, subject to load testing:
+
+- Application: 2 to 4 vCPU and 4 to 8 GB RAM
+- Queue worker: 2 to 4 vCPU and 4 to 8 GB RAM
+- Managed database sized for current application load
+- Private object storage with lifecycle/deletion rules
+
+The current development computer can run Laravel, MySQL, and normal development tools. AI processing should remain with the third-party provider or a cloud service.
+
+
+8. LARAVEL BACKEND WORK
+=======================
+
+8.1 New database tables
+
+- takeoff_projects
+- takeoff_documents
+- takeoff_jobs
+- takeoff_pages
+- takeoff_measurements
+- takeoff_code_matches
+- takeoff_corrections
+- takeoff_provider_payloads
+- takeoff_usage
+- takeoff_transfer_batches
+
+8.2 Main data fields
+
+takeoff_projects:
+- estimate_id
+- user_id
+- company_id
+- name
+- provider
+- measurement_system
+- status
+- progress
+- error_message
+
+takeoff_documents:
+- takeoff_project_id
+- original_name
+- private_file_path
+- mime_type
+- file_size
+- page_count
+- checksum
+- status
+
+takeoff_jobs:
+- takeoff_project_id
+- provider
+- external_job_id
+- status
+- progress
+- submitted_at
+- completed_at
+- failed_at
+- retry_count
+- error_message
+
+takeoff_measurements:
+- takeoff_project_id
+- takeoff_page_id
+- trade
+- category
+- description
+- measurement_type
+- quantity
+- unit
+- confidence
+- geometry JSON
+- source
+- provider_reference
+- code_id
+- status
+- approved_by
+- approved_at
+
+8.3 Provider abstraction
+
+Create a common interface similar to:
+
+interface TakeoffProvider
+{
+    public function submit(TakeoffDocument $document): array;
+    public function status(TakeoffJob $job): array;
+    public function results(TakeoffJob $job): array;
+    public function cancel(TakeoffJob $job): bool;
+}
+
+First implementation:
+
+- KreoTakeoffProvider
+
+Development/testing implementation:
+
+- MockTakeoffProvider
+
+Possible future implementations:
+
+- StackTakeoffProvider
+- TogalTakeoffProvider
+- AutodeskTakeoffProvider
+
+8.4 Background jobs
+
+- SubmitTakeoffToProvider
+- CheckTakeoffStatus
+- ImportTakeoffResults
+- MatchTakeoffCodes
+- TransferTakeoffToEstimate
+- DeleteExpiredTakeoffFiles
+
+8.5 API endpoints
+
+POST   /api/takeoffs
+GET    /api/takeoffs/{takeoff}
+DELETE /api/takeoffs/{takeoff}
+POST   /api/takeoffs/{takeoff}/documents
+GET    /api/takeoffs/{takeoff}/status
+GET    /api/takeoffs/{takeoff}/pages
+GET    /api/takeoffs/{takeoff}/measurements
+PUT    /api/takeoff-measurements/{measurement}
+POST   /api/takeoff-measurements/{measurement}/approve
+POST   /api/takeoff-measurements/{measurement}/reject
+POST   /api/takeoffs/{takeoff}/transfer-to-estimate
+POST   /api/webhooks/takeoff/{provider}
+
+8.6 Provider response normalization
+
+All provider results must be converted to one internal structure:
+
+{
+  "trade": "flooring",
+  "category": "floor_finish",
+  "description": "LVP flooring",
+  "measurement_type": "area",
+  "quantity": 1250.50,
+  "unit": "SF",
+  "page_number": 3,
+  "confidence": 0.91,
+  "geometry": {
+    "type": "polygon",
+    "points": []
+  },
+  "provider_reference": "external-result-id"
+}
+
+The rest of our application must not depend directly on Kreo's field names.
+
+8.7 Code-book matching
+
+Matching order:
+
+1. Previously approved company mapping
+2. Exact code/description/unit match
+3. Description similarity with compatible unit
+4. Optional AI suggestion
+5. Manual estimator selection
+
+The system must prevent incompatible matches such as SF to LF or EA to SF unless an explicit conversion rule exists.
+
+8.8 Transfer to existing estimate sheets
+
+Only approved measurements may be transferred.
+
+The transfer process must:
+
+1. Group compatible approved measurements by code_id.
+2. Add missing codes to the estimate.
+3. Update the estimate-sheet quantity.
+4. Use the existing EstimateService quantity calculation.
+5. Record a transfer batch for audit.
+6. Mark measurements as transferred.
+7. Prevent duplicate transfer when a request or webhook is retried.
+
+
+9. FRONTEND WORK
+===============
+
+The takeoff review interface requires:
+
+- PDF/page viewer
+- Page thumbnails and navigation
+- Zoom and pan
+- Measurement highlights/geometry overlays
+- Show/hide results by trade and category
+- Result list with description, quantity, unit, confidence, and matched code
+- Approve, edit, reject, and restore actions
+- Manual count tool
+- Manual length/polyline tool
+- Manual area/polygon tool
+- Scale calibration when required
+- Code-book search and selection
+- Bulk approval with warnings
+- Processing progress and failure messages
+- "Transfer Approved Items to Estimate" action
+- Audit display showing AI result and estimator correction
+
+Suggested overlay colors:
+
+- Yellow: pending review
+- Green: approved
+- Red: rejected or low confidence
+- Blue: manually created or corrected
+- Gray: already transferred
+
+
+10. SECURITY AND DATA PROTECTION
+================================
+
+- Authenticate every endpoint.
+- Enforce user and company ownership through policies.
+- Store construction drawings privately.
+- Use short-lived signed URLs when a provider requires URL access.
+- Validate MIME type, extension, PDF structure, and file size.
+- Verify webhook signatures and reject replayed/duplicate events.
+- Encrypt provider credentials and keep them out of source control.
+- Preserve the original provider response for audit, with sensitive-data retention limits.
+- Log approvals, corrections, transfers, provider errors, and deletion events.
+- Provide a deletion/retention process for customer drawings.
+- Do not use customer drawings for internal or external model training without explicit legal permission.
+
+
+11. BILLING AND USAGE
+=====================
+
+Track the following from the first release:
+
+- Uploaded pages
+- Successfully processed pages
+- Failed pages
+- Provider project/job IDs
+- Provider cost, if returned
+- Credits charged to the customer
+- Processing duration
+- Retry count
+
+Recommended customer billing model:
+
+- Include a fixed number of processed pages in each subscription.
+- Charge for additional page credits.
+- Do not initially offer unlimited AI processing.
+- Refund or restore credits when processing fails before results are produced.
+
+Final customer prices should be set only after measuring the provider's real cost, support cost, correction time, storage, and desired gross margin.
+
+
+12. PROJECT PHASES AND ESTIMATED TIMELINE
+=========================================
+
+Phase 0 - Provider evaluation and scope: 2 to 4 weeks
+
+- Obtain Kreo sandbox and commercial terms
+- Obtain sample API documentation and JSON
+- Test 10 to 20 real plan sets
+- Select supported trades and acceptance tolerances
+- Confirm legal, privacy, and resale terms
+
+Phase 1 - Backend foundation and mock provider: 3 to 5 weeks
+
+- Database migrations and models
+- Authorization policies
+- Private upload and storage
+- Provider interface and mock adapter
+- Queues, statuses, logging, and basic APIs
+
+Phase 2 - Kreo integration: 2 to 4 weeks
+
+- Upload/submission adapter
+- Provider job tracking
+- Webhook or polling
+- JSON normalization
+- Error handling and retry behavior
+
+Phase 3 - Review interface: 4 to 7 weeks
+
+- Plan viewer
+- Geometry overlays
+- Approve/edit/reject actions
+- Code-book selection
+- Manual measurement tools
+
+Phase 4 - Estimate integration and billing: 2 to 4 weeks
+
+- Code matching
+- Safe/idempotent transfer
+- Existing EstimateService integration
+- Usage credits and subscription limits
+
+Phase 5 - QA, pilot, and release: 3 to 5 weeks
+
+- Security and failure testing
+- Accuracy testing with estimators
+- Load and storage testing
+- Customer pilot
+- Documentation and production rollout
+
+Overall realistic MVP: approximately 14 to 25 weeks, depending on provider readiness, frontend complexity, and team availability.
+
+
+13. BUDGET ITEMS FOR THE PROJECT MANAGER
+========================================
+
+The project budget must include:
+
+- Laravel backend development
+- Frontend plan viewer and measurement tools
+- QA and construction-estimator review
+- UI/UX work
+- DevOps and cloud deployment
+- Third-party API subscription and processing charges
+- Private object storage
+- Redis/queue infrastructure
+- Monitoring and backups
+- Legal/security review
+- Contingency for provider response changes and unsupported drawings
+
+Do not promise a final API operating cost until the provider supplies commercial pricing and we complete the proof of concept.
+
+Indicative software-development budget ranges only:
+
+- Basic integration without advanced review/manual tools: USD 20,000 to 45,000
+- Commercial MVP with viewer, overlays, corrections, code matching, and billing: USD 45,000 to 100,000
+- Mature multi-provider/multi-trade product: USD 100,000 to 300,000+
+
+These are planning ranges, not vendor quotations.
+
+
+14. MAIN RISKS
+==============
+
+1. The selected provider may not support every trade.
+2. Marketing claims may not match performance on our customers' drawings.
+3. PDF drawings may contain missing or conflicting scales.
+4. Results may not include geometry, making verification difficult.
+5. Provider terminology and units may not match our code book.
+6. API access may require an enterprise contract.
+7. SaaS resale rights may be restricted.
+8. Provider pricing may make unlimited customer plans unprofitable.
+9. Large plan sets may take several minutes or longer to process.
+10. Provider outages or API changes could interrupt processing.
+11. Construction drawings may have privacy and contractual restrictions.
+12. Automatically accepting incorrect quantities could create financial liability.
+
+Risk controls:
+
+- Human approval before estimate transfer
+- Provider-independent adapter
+- Original response and correction audit
+- Unit validation
+- Duplicate-transfer prevention
+- Usage limits
+- Real-project proof of concept
+- Manual takeoff tools as fallback
+
+
+15. MVP DEFINITION OF DONE
+==========================
+
+The MVP is complete when:
+
+1. An authorized user can create a takeoff linked to an estimate.
+2. The user can upload a valid construction PDF securely.
+3. Processing occurs asynchronously without blocking the upload request.
+4. Laravel can submit the document to the selected provider.
+5. Laravel reliably tracks queued, processing, completed, and failed states.
+6. Provider JSON is stored and normalized into internal measurements.
+7. Measurements display with page references and geometry where available.
+8. The estimator can edit, approve, reject, and manually add measurements.
+9. Measurements can be matched to company code-book items with unit validation.
+10. Only approved measurements can be transferred.
+11. Transfer is idempotent and cannot duplicate estimate quantities.
+12. Existing pricing calculations produce the updated estimate.
+13. Usage and processing costs are recorded.
+14. Company isolation, private files, webhook validation, and audit history are tested.
+15. The agreed proof-of-concept accuracy and time-saving targets are achieved.
+
+
+16. DECISIONS REQUIRED FROM MANAGEMENT
+======================================
+
+Management must approve or decide:
+
+1. Budget range for the proof of concept and MVP
+2. Project manager/product owner
+3. Backend, frontend, QA, estimator, and DevOps availability
+4. Initial target customers and sample projects
+5. Provider evaluation: start with Kreo or evaluate multiple providers
+6. Initial supported trades and measurement types
+7. Customer document retention period
+8. Customer billing model and included page limits
+9. Acceptable accuracy/tolerance per trade
+10. Pilot-customer list and release criteria
+
+
+17. RECOMMENDED MANAGEMENT DECISION
+===================================
+
+Approve a provider-evaluation proof of concept before approving the complete product build.
+
+Recommended first action:
+
+1. Contact Kreo for Core Platform API sandbox access and commercial terms.
+2. Provide 10 to 20 representative plan sets with verified human takeoffs.
+3. Validate result accuracy, geometry, supported trades, processing time, cost, privacy, and SaaS resale rights.
+4. In parallel, build the provider-independent Laravel foundation using a mock provider.
+5. Proceed to full integration only if the proof-of-concept acceptance targets are achieved.
+
