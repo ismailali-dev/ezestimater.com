@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ini_set('serialize_precision', -1);
 
 use App\Http\Controllers\Api\NotificationController;
@@ -17,6 +17,16 @@ Route::post('/test-notification', function (){
     $user = User::find(168);
     $user->notify(new FirebasePushNotification('Notification Title AAA',
         'Notification Body AAA'));
+});
+
+Route::post('/integrations/ezsubcontractor/notifications/message', [App\Http\Controllers\Api\EzSubcontractorController::class, 'messageNotification']);
+
+
+Route::get('/test', function () {
+    return response()->json([
+        'success' => true,
+        'message' => 'API is working'
+    ]);
 });
 
 /*Route::post("/test-stripe-event",function(Request $request){
@@ -71,6 +81,7 @@ Route::post("/test-stripe-event",function(Request $request){
 });
 
 Route::get('/export-doc/material/{estimate}', [\App\Http\Controllers\Api\ExcelExportController::class, 'downloadMaterialList'])->name('export');
+Route::get('/export-doc/material/preview/{estimate}/{user_id?}', [\App\Http\Controllers\Api\ExcelExportController::class, 'previewMaterialList'])->name('exportMaterialPreview');
 Route::get('/export-doc/material/supplier/{estimate}', [\App\Http\Controllers\Api\ExcelExportController::class, 'materialListSupplier'])->name('exportSupplier');
 Route::get('/export-doc/estimate/{estimate}', [\App\Http\Controllers\Api\ExcelExportController::class, 'downloadEstimate']);
 Route::get('/export-doc/codebook', [\App\Http\Controllers\Api\ExcelExportController::class, 'downloadCodeBook']);
@@ -132,6 +143,7 @@ Route::post('/test-notification', function (FirebaseService $firebaseService){
     }
 });
 Route::post('/login', [App\Http\Controllers\Api\LoginController::class, 'login']);
+Route::get('/public/code', [App\Http\Controllers\Api\CodeController::class, 'publicIndex'])->withoutMiddleware([\App\Http\Middleware\UserAccessPermissionMiddleware::class]);
 Route::prefix("on-boarding")->group(function(){
     Route::post('/user-registration', [App\Http\Controllers\Api\LoginController::class, 'signup']);
     Route::post('/user-email-verification', [App\Http\Controllers\Api\LoginController::class, 'register_email']);
@@ -147,7 +159,13 @@ Route::prefix('/forgot-password')->group(function(){
 Route::get('/view-email', [App\Http\Controllers\Api\LoginController::class, 'emailPreview']);
 Route::get('/tc', [App\Http\Controllers\Api\EstimateController::class, 'test_report']);
 Route::get('/global-setting/upload-documents/{document}/preview', [App\Http\Controllers\Api\GlobalSettingController::class, 'preview_setting_document']);
+
 Route::get('/global-setting/upload-documents/{document}/filled-preview', [App\Http\Controllers\Api\GlobalSettingController::class, 'preview_filled_setting_document']);
+
+Route::get('/document/sign/{token}/completion', [App\Http\Controllers\Api\GlobalSettingController::class, 'signingCompletionDetails']);
+
+
+
 
 Route::prefix("/general")->group(function(){
     Route::get("/", function (Request $request){
@@ -181,7 +199,7 @@ Route::prefix("/general")->group(function(){
 
   Route::group(['middleware' => ['auth:app-api', \App\Http\Middleware\UserAccessPermissionMiddleware::class]], function () {
     Route::prefix("/me")->group(function(){
-
+        
         Route::get('/app-update', [App\Http\Controllers\Api\UserController::class, 'getLatestUpdate']);
         Route::get('/profile', [App\Http\Controllers\Api\UserController::class, 'profile']);
         Route::post('/delete-my-account', [App\Http\Controllers\Api\UserController::class, 'deleteMyAccount']);
@@ -197,14 +215,14 @@ Route::prefix("/general")->group(function(){
 
     //Route::prefix("/users")->middleware(['users.permission:1'])->group(function(){
     Route::prefix("/users")->group(function(){
-
+        
         Route::get('/permissions-module', [\App\Http\Controllers\Api\UserController::class, 'getPermissionsModules']);
         Route::get('/', [App\Http\Controllers\Api\UserController::class, 'companyUser']);
         Route::get('/edit/{user}', [App\Http\Controllers\Api\UserController::class, 'editCompanyUser']);
         Route::post('/create-user', [App\Http\Controllers\Api\UserController::class, 'createCompanyUser']);
         Route::post('/update/{user}', [App\Http\Controllers\Api\UserController::class, 'updateCompanyUser']);
         Route::post('/delete/{user}', [App\Http\Controllers\Api\UserController::class, 'deleteCompanyUser']);
-
+        
     });
 
     Route::prefix("/global-setting")->group(function(){
@@ -217,19 +235,28 @@ Route::prefix("/general")->group(function(){
         Route::post('/delete/{setting}', [App\Http\Controllers\Api\GlobalSettingController::class, 'delete']);
         Route::get('/setting/{setting}', [App\Http\Controllers\Api\GlobalSettingController::class, 'edit']);
         Route::post('/setting/{setting}', [App\Http\Controllers\Api\GlobalSettingController::class, 'update']);
-
+        
          Route::post('/upload-documents', [App\Http\Controllers\Api\GlobalSettingController::class, 'upload_setting_documents']);
          Route::get('/upload-documents', [App\Http\Controllers\Api\GlobalSettingController::class, 'get_setting_documents']);
-         Route::delete('/upload-documents/{document}', [App\Http\Controllers\Api\GlobalSettingController::class, 'delete_setting_document']);
-        //  Route::get('/merge-documents', [App\Http\Controllers\Api\GlobalSettingController::class, 'mergeDocuments']);
+         Route::get('/merge-documents', [App\Http\Controllers\Api\GlobalSettingController::class, 'mergeDocuments']);
          Route::put('/setting-documents/update', [App\Http\Controllers\Api\GlobalSettingController::class, 'update_setting_documents']);
-
+         
         Route::post('/send-documents-email', [App\Http\Controllers\Api\GlobalSettingController::class, 'sendDocumentsByEmail']);
-        Route::post('/{estimate}/upload-documents', [App\Http\Controllers\Api\GlobalSettingController::class, 'uploadEstimateDocuments']);
+        
+       Route::post('/{estimate}/upload-documents/reorder', [App\Http\Controllers\Api\GlobalSettingController::class, 'reorderEstimateDocuments']);
+
+        
+        Route::delete('/upload-documents/{document}', [App\Http\Controllers\Api\GlobalSettingController::class, 'delete_setting_document']);
+        
+         Route::post('/{estimate}/upload-documents', [App\Http\Controllers\Api\GlobalSettingController::class, 'uploadEstimateDocuments']);
         Route::get('/{estimate}/upload-documents', [App\Http\Controllers\Api\GlobalSettingController::class, 'getEstimateDocuments']);
+        Route::get('/{estimate}/all-documents', [App\Http\Controllers\Api\GlobalSettingController::class, 'getAllDocuments']);
 
 
 
+
+         
+         
 
     });
 
@@ -276,14 +303,23 @@ Route::prefix("/general")->group(function(){
         Route::post('/update/{id}', [App\Http\Controllers\Api\TemplateController::class, 'update']);//->middleware(["users.permission:1"]);
         Route::delete('/delete/{id}', [App\Http\Controllers\Api\TemplateController::class, 'delete']);
         Route::post('/reorder', [App\Http\Controllers\Api\TemplateController::class, 'reorder']);
-
+        
         Route::get('/downloadable-templates', [App\Http\Controllers\Api\TemplateController::class, 'publicTemplates']); // all templates from master user
         // Route::get('/downloadable-templates2', [App\Http\Controllers\Api\TemplateController::class, 'publicTemplates2']); // all templates from master user
         Route::post('/sync/{id}', [App\Http\Controllers\Api\TemplateController::class, 'syncTemplate']); // download/sync
-
-
-
+        
+    
+    
     });
+        
+Route::get('/ezsubcontractor/account-status', [App\Http\Controllers\Api\EzSubcontractorController::class, 'accountStatus']);
+Route::post('/ezsubcontractor/signup', [App\Http\Controllers\Api\EzSubcontractorController::class, 'signup']);
+Route::post('/ezsubcontractor/desync', [App\Http\Controllers\Api\EzSubcontractorController::class, 'desync']);
+Route::post('/ezsubcontractor/sync', [App\Http\Controllers\Api\EzSubcontractorController::class, 'sync']);
+Route::post('/ezsubcontractor/check-email', [App\Http\Controllers\Api\EzSubcontractorController::class, 'checkEmail']);
+
+
+
     Route::prefix("/estimate")->group(function(){
         Route::get("/", [App\Http\Controllers\Api\EstimateController::class, 'index']);
         Route::post("/create", [App\Http\Controllers\Api\EstimateController::class, 'create']);
@@ -298,6 +334,8 @@ Route::prefix("/general")->group(function(){
 
         //added by ashok
         Route::get("/{estimateId}/sheet", [App\Http\Controllers\Api\EstimateController::class, 'getSheetByEstimateId']);
+        Route::get('/{estimate}/ezsubcontractor/trades', [App\Http\Controllers\Api\EzSubcontractorController::class, 'trades']);
+        Route::post('/{estimate}/ezsubcontractor/publish', [App\Http\Controllers\Api\EzSubcontractorController::class, 'publish']);
         Route::post('/{estimateId}/add-edit-signature', [App\Http\Controllers\Api\EstimateController::class, 'addOrEditSignature']);
 
         Route::post("/duplicate", [App\Http\Controllers\Api\EstimateController::class, 'duplicate']);
@@ -333,25 +371,25 @@ Route::prefix("/general")->group(function(){
         Route::post("/{estimate}/eow", [App\Http\Controllers\Api\ProfitBudgetController::class, 'setExtraWorkOrders']);//->middleware("users.permission");;
         Route::get("/{estimate}/list", [App\Http\Controllers\Api\ProfitBudgetController::class, 'list']);
         Route::post("/{estimate}/estimate-sheet/{estimateSheet}", [App\Http\Controllers\Api\ProfitBudgetController::class, 'setActualAmountEstimateSheet']);;//->middleware("users.permission");
-
+        
         Route::get("/{estimate}/{type}/settings", [App\Http\Controllers\Api\ProfitBudgetController::class, 'getAllProfitBudgetEstimateSettings']);
         Route::post("/{estimate}/update-actual-costs", [App\Http\Controllers\Api\ProfitBudgetController::class, 'updatemergedActualCost']);
         Route::post("/{estimate}/update-actual-costs", [App\Http\Controllers\Api\ProfitBudgetController::class, 'updatemergedActualCost']);
         Route::post("update-profit-budget-settings-actual-costs", [App\Http\Controllers\Api\ProfitBudgetController::class, 'updateProfitBudgetSettingsActualCost']);
-
+        
     });
 
     //Route::prefix("/material-list")->middleware(['users.permission:1'])->group(function() {
     Route::prefix("/material-list")->group(function() {
-
+       
         Route::get("/{estimate}", [App\Http\Controllers\Api\ProfitBudgetController::class, 'materialList']);
         Route::get("/{estimate}/total", [App\Http\Controllers\Api\ProfitBudgetController::class, 'materialTotal']);
         Route::post("/{estimate}/email", [App\Http\Controllers\Api\ProfitBudgetController::class, 'emailMaterialListDoc']);
         Route::get("/{estimate}/supplier", [App\Http\Controllers\Api\ProfitBudgetController::class, 'materialListSupplier']);
         Route::get("/{estimate}/{group}", [App\Http\Controllers\Api\ProfitBudgetController::class, 'materialDetail']);
         Route::post("/{estimate}/update-purchasing-cost-by-group", [App\Http\Controllers\Api\ProfitBudgetController::class, 'updateActualCost']);
-
-
+        
+         
     });
 
 
@@ -371,40 +409,41 @@ Route::prefix("/general")->group(function(){
     });
 
     Route::prefix("/subscriptions")->group(function(){
-
+        
         Route::get('/check', [App\Http\Controllers\Api\SubscriptionController::class, 'check']);
         Route::get('/status', [App\Http\Controllers\Api\SubscriptionController::class, 'checkStatus']);
         Route::get('/manage', [App\Http\Controllers\Api\SubscriptionController::class, 'manage']);
         Route::post('/pay-now', [App\Http\Controllers\Api\SubscriptionController::class, 'payNow']);
+        Route::post('/promo-code/validate', [App\Http\Controllers\Api\SubscriptionController::class, 'validatePromoCode']);
         Route::post('/cancel/{subscription}', [App\Http\Controllers\Api\SubscriptionController::class, 'cancel']);
         Route::post('/reactivate/{subscription}', [App\Http\Controllers\Api\SubscriptionController::class, 'reactivate']);
-
-
+        
+        
         Route::get('/default-payment-method', [App\Http\Controllers\Api\SubscriptionController::class, 'getDefaultPaymentMethod']);
-
-
+        
+        
         Route::post('/payment-method', [App\Http\Controllers\Api\SubscriptionController::class, 'createPaymentMethod']);
-
-
+        
+        
 
         // Route to get all payment methods
         Route::get('/payment-methods', [App\Http\Controllers\Api\SubscriptionController::class, 'getPaymentMethods']);
-
+    
         // Route to set a payment method as default
         Route::post('/payment-method/set-default', [App\Http\Controllers\Api\SubscriptionController::class, 'setDefaultPaymentMethod']);
-
-
-
-
+        
+        
+        
+        
     });
-
+    
     // Route::prefix("/card-processing")->group(function(){
     //     Route::post('contractor/stripe/create', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'getOnboardingLink']);
     //     Route::get('contractor/stripe/callback', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'stripeCallback'])->name('contractor.stripe.callback');
     //     Route::get('contractor/stripe/refresh', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'refreshOnboardingLink'])->name('contractor.stripe.refresh');
     // });
-
-
+    
+        
 
     Route::prefix("/code-book")->group(function(){
         Route::get('/', [App\Http\Controllers\Api\CodeBookController::class, 'index']);
@@ -418,7 +457,7 @@ Route::prefix("/general")->group(function(){
 
     Route::prefix("/memberships")->group(function(){
         Route::get('/', [App\Http\Controllers\Api\MembershipController::class, 'index']);
-
+        
         Route::post('/total', [App\Http\Controllers\Api\MembershipController::class, 'membershipById']);
         Route::post('/test-stripe', [App\Http\Controllers\Api\MembershipController::class, 'testStripe']);
         Route::post('/check-subscriptions', [App\Http\Controllers\Api\MembershipController::class, 'checkSubscriptions']);
@@ -427,7 +466,7 @@ Route::prefix("/general")->group(function(){
 
     Route::prefix("/products")->group(function(){
         Route::get('/', [App\Http\Controllers\Api\ProductController::class, 'index']);
-        Route::get('/search', [App\Http\Controllers\Api\ProductController::class, 'getProducts']);
+        Route::get('/search-homedepot', [App\Http\Controllers\Api\ProductController::class, 'getProducts']);
         Route::get('/search-products', [App\Http\Controllers\Api\ProductController::class, 'search']);
     });
 
@@ -448,47 +487,51 @@ Route::prefix("/general")->group(function(){
 Route::prefix('card-processing')->group(function () {
     // Authenticated routes
     Route::middleware(['auth:app-api'])->group(function () {
-
-
+        
+        
         Route::post('stripe/onboard', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'onBoardStripe']);
         Route::post('stripe/connect', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'connectStripe']);
-
-
+        
+        
         Route::post('stripe/connect/create/intent', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'createPaymentIntent']);
         Route::post('stripe/connect/pay', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'payContractor']);
-
-
+        
+        
         Route::post('stripe/disconnect', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'disconnectStripeAccount']);
         // Route::post('stripe/connect/update/status', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'updateStatus']);
-
+        
         Route::post('stripe/connect/generate-invoice-link', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'generateInvoiceLink']);
-
+        
         Route::get('stripe/connect/status', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'checkConnectStatus']);
-
+        
         Route::get('customer/transactions', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'getTransactions']);
 
-
+        
+        
     });
-
+    
     // Route::get('customer/transactions', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'getTransactions']);
-    //onboarding
-    Route::get('stripe/onboard/refreshLink', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'onBoardRefreshLink'])->name('stripe.onboard.refreshLink');
-
-
+    //onboarding  
+    Route::get('stripe/onboard/refreshLink', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'onBoardRefreshLink'])->name('stripe.onboard.refreshLink'); 
+        
+       
 
     Route::get('stripe/onboard/callback', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'onBoardCallback'])->name('stripe.onboard.callback');
-
+    
      Route::post('stripe/onboard/webhook', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'handleonBoardWebhook']);
-
+   
 
     //stripe connect
     Route::get('stripe/connect/callback', [App\Http\Controllers\Api\StripeCreditCardProcessingController::class, 'connectCallback'])->name('stripe.connect.callback');
+    
 
-
-
-
+    
+    
 });
 
 
 //revenuecat web hook public route
 Route::post('subscriptions/update-subscription-status', [App\Http\Controllers\Api\SubscriptionController::class, 'handleRevenueCatWebhook']);
+
+
+Route::post('/ezsubcontractor/import-account', [App\Http\Controllers\Api\EzSubcontractorAccountController::class, 'sync'])->middleware(['auth:app-api', 'throttle:5,1']);
