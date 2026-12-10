@@ -51,7 +51,7 @@ class StripeService
             $paymentMethod = PaymentMethod::create([
                 'type' => 'card',
                 'card' => [
-                    'token' => $paymentToken,
+                    'token' => $paymentToken,//'tok_1OxovuItMIhfPIHRvjf3CmlX', //$paymentToken // Token representing the card details
                 ],
             ]);
             $paymentMethod->attach(['customer' => $customer->id]);

@@ -114,7 +114,7 @@
 
                 <?php  $admin_logo_img = Voyager::setting('admin.login_logo', ''); ?>
                 @if($admin_logo_img)
-                <img class="img-responsive" src="{{ url("/storage/".$admin_logo_img) }}" alt="Logo Icon" style="width:300px;margin: auto;">
+                <img class="img-responsive" src="{{ url("public/storage/".$admin_logo_img) }}" alt="Logo Icon" style="width:300px;margin: auto;">
                 @else
                 <h1>EZ Estimater</h1>
                 @endif
@@ -137,7 +137,7 @@
                     <div class="controls">
                         <input type="password" name="password" placeholder="{{ __('voyager::generic.password') }}" class="form-control" required>
                     </div>
-                    <button class="btn btn-view-password" type="button"><img src="{{ url("assets/img/view.png") }}" alt="view" class="icon img-fluid"></button>
+                    <button class="btn btn-view-password" type="button"><img src="{{ url("public/assets/img/view.png") }}" alt="view" class="icon img-fluid"></button>
                 </div>
 
                 <div class="form-group" id="rememberMeGroup">

@@ -1026,8 +1026,6 @@ public function verify_code(Request $request): JsonResponse
         $tokenName = 'Device-' . $device_id;
         $deleted = $user->tokens()->where('name', $tokenName)->delete();
     
-
-        
         // Check if a token was deleted
         if ($deleted) {
             

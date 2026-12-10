@@ -261,14 +261,12 @@
                                 <div class="card">
                                      <h4>Current Subscriptions</h4>
                                         <div class="subscription-list">
-                                            @forelse (\App\Models\Subscription::with('membership')->where('user_id', $dataTypeContent->id)->latest()->orderByDesc('id')->get() as $subscription)
+                                            @foreach (\App\Models\Subscription::where('user_id', $dataTypeContent->id)->latest()->take(10)->get() as $subscription)
                                             <div class="list-item">
-                                                <span>{{ $subscription->membership->title ?? $subscription->title }}</span>
-                                                <span>End Date: {{ $subscription->ends_at ? $subscription->ends_at->format('M d, Y') : 'No end date' }}</span>
+                                                <span>{{ $subscription->title }}</span>
+                                                <span>End Date: {{ \Carbon\Carbon::parse($subscription->renewable_date)->format('M d, Y') }}</span>
                                             </div>
-                                            @empty
-                                            <div class="list-item">No subscriptions found.</div>
-                                            @endforelse
+                                            @endforeach
                                         </div>
                                 </div>
                                

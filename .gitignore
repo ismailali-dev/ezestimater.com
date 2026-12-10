@@ -17,5 +17,3 @@ yarn-error.log
 /.idea
 *.zip
 storage
-docs
-.gitignore

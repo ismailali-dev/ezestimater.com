@@ -139,7 +139,7 @@
     
     
 </style>
-<link rel="stylesheet" href="{{ app()->environment('local') ? asset('admin/assets/css/bootstrap.css') : 'https://ez-estimator.wellnesslife360.com//public/admin/assets/css/bootstrap.css' }}">
+<link rel="stylesheet" href="https://ez-estimator.wellnesslife360.com//public/admin/assets/css/bootstrap.css">
 
 @php
 

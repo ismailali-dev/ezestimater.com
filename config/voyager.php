@@ -188,15 +188,12 @@ return [
     'show_dev_tips' => false, // Show development tip "How To Use:" in Menu and Settings
 
     // Here you can specify additional assets you would like to be included in the master.blade
-     // "?v=<file time>" makes browsers fetch a fresh copy whenever the file is re-uploaded.
      'additional_css' => [
-        (env('APP_ENV') === 'local' ? 'admin/assets/css/style.css' : 'public/admin/assets/css/style.css')
-            . '?v=' . (@filemtime(public_path('admin/assets/css/style.css')) ?: 1),
+        'public/admin/assets/css/style.css',
     ],
 
     'additional_js' => [
-        (env('APP_ENV') === 'local' ? 'admin/assets/js/custom.js' : 'public/admin/assets/js/custom.js')
-            . '?v=' . (@filemtime(public_path('admin/assets/js/custom.js')) ?: 1),
+        'public/admin/assets/js/custom.js',
     ],
 
     'googlemaps' => [
