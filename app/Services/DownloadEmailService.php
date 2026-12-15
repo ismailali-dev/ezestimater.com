@@ -636,7 +636,12 @@ class DownloadEmailService
             $row->addCell(300)->addText((string)$sno . "."); // Serial number
         
             // Add the specification description
-            $row->addCell(7700)->addText(optional($sheet->code)->description);
+            $description = $sheet->display_description;
+            if (!\PhpOffice\PhpWord\Settings::isOutputEscapingEnabled()) {
+                // PhpWord writes this text as raw XML here, so & and < must be escaped or Word cannot open the file.
+                $description = htmlspecialchars((string) $description, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            }
+            $row->addCell(7700)->addText($description);
         
             // Centered text for the last two columns
             $cell3 = $row->addCell(1000);

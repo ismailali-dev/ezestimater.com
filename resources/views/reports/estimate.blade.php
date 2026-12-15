@@ -320,7 +320,7 @@
                             <tbody>
                             <tr>
                                 <td class="text-left align-top sno">{{$sno}}</td>
-                                <td class="text-left align-top info">{{$sheet->Code->description}} {{$sheet->quantity}} {{$sheet->unit}} ({{$sheet->Code->code_name}})</td>
+                                <td class="text-left align-top info">{{$sheet->display_description}} {{$sheet->quantity}} {{$sheet->unit}} ({{$sheet->Code->code_name}})</td>
                             </tr>
                             </tbody>
                         </table>

@@ -325,6 +325,8 @@ Route::post('/ezsubcontractor/check-email', [App\Http\Controllers\Api\EzSubcontr
         Route::post("/create", [App\Http\Controllers\Api\EstimateController::class, 'create']);
         Route::get("/edit/{id}", [App\Http\Controllers\Api\EstimateController::class, 'editEstimate']);
         Route::get("/edit/{estimate}/sheet", [App\Http\Controllers\Api\EstimateController::class, 'editEstimateSheet']);
+        Route::get("/{id}/items", [App\Http\Controllers\Api\EstimateController::class, 'getEstimateItems']);
+        Route::post("/{id}/items", [App\Http\Controllers\Api\EstimateController::class, 'updateEstimateItems']);
         Route::post("/update/{estimate}", [App\Http\Controllers\Api\EstimateController::class, 'update']);//->middleware("users.permission");
         Route::delete("/delete/{estimate}", [App\Http\Controllers\Api\EstimateController::class, 'delete']);//->middleware("users.permission");
         //Route::post("/download/{estimate}", [App\Http\Controllers\Api\EstimateController::class, 'download']);

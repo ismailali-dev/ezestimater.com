@@ -75,6 +75,22 @@ public function getLaborCostAttribute($value)
     public function getTotalMaterialCostWithoutMiscAttribute(){
         return $this->material_cost * $this->quantity;
     }
+
+    /**
+     * Line text for documents (PDF, Word, previews): the description edited on this estimate,
+     * otherwise the code's own description.
+     */
+    public function getDisplayDescriptionAttribute()
+    {
+        if (trim((string) $this->description) !== '') {
+            return $this->description;
+        }
+
+        // Callers eager load the relation as either 'Code' or 'code'; reuse it to avoid an extra query per line.
+        $code = $this->relationLoaded('Code') ? $this->getRelation('Code') : $this->code;
+
+        return optional($code)->description;
+    }
     
     
     // public function Code():BelongsTo

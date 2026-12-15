@@ -286,7 +286,7 @@
                 </colgroup>
                 <tr>
                     <td class="spec-no">{{ $sno }}.</td>
-                    <td class="spec-desc">{{ optional($sheet->code)->description }}</td>
+                    <td class="spec-desc">{{ $sheet->display_description }}</td>
                     <td class="spec-qty">{{ optional($sheet)->quantity }}</td>
                     <td class="spec-unit">{{ optional($sheet)->unit }}</td>
                 </tr>

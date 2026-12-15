@@ -25,6 +25,7 @@ use Illuminate\Http\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -328,6 +329,123 @@ class EstimateController extends ResponseController
         $this->response_data["status"] = true;
         $this->response_data["data"] = $data;
         return $this->sendJsonResponse();
+    }
+
+    /** Estimate with its line items (description and quantity). */
+    public function getEstimateItems(Request $request, $id): JsonResponse
+    {
+        $estimate = $this->findCompanyEstimate($request, $id);
+        if (!$estimate) {
+            $this->response_data["message"] = "Data not found.";
+            return $this->sendJsonResponse();
+        }
+
+        $this->response_data["status"] = true;
+        $this->response_data["data"] = $this->estimateItemsData($estimate);
+        return $this->sendJsonResponse();
+    }
+
+    /** Bulk update of line item quantity and description. All or nothing. */
+    public function updateEstimateItems(EstimateService $estimateService, Request $request, $id): JsonResponse
+    {
+        $estimate = $this->findCompanyEstimate($request, $id);
+        if (!$estimate) {
+            $this->response_data["message"] = "Data not found.";
+            return $this->sendJsonResponse();
+        }
+
+        $validator = Validator::make($request->all(), [
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.estimate_sheet_id' => ['required', 'integer', 'distinct'],
+            'items.*.quantity' => ['required', 'integer', 'min:0'],
+            'items.*.description' => ['sometimes', 'nullable', 'string', 'max:5000'],
+        ]);
+        if ($validator->fails()) {
+            $this->response_data["message"] = $validator->errors()->first();
+            return $this->sendJsonResponse();
+        }
+
+        $items = $request->input('items');
+        $sheets = EstimateSheet::with('code')
+            ->where('estimate_id', $estimate->id)
+            ->whereIn('id', array_column($items, 'estimate_sheet_id'))
+            ->get()
+            ->keyBy('id');
+
+        foreach ($items as $item) {
+            if (!$sheets->has($item['estimate_sheet_id'])) {
+                $this->response_data["message"] = "Estimate Sheet not found for ID: " . $item['estimate_sheet_id'];
+                return $this->sendJsonResponse();
+            }
+        }
+
+        DB::transaction(function () use ($items, $sheets, $estimateService) {
+            foreach ($items as $item) {
+                $sheet = $sheets->get($item['estimate_sheet_id']);
+
+                if (array_key_exists('description', $item)) {
+                    // Store only a real override, so unchanged text keeps following the code.
+                    $description = trim((string) $item['description']);
+                    $isDefault = $description === ''
+                        || $description === trim((string) optional($sheet->code)->description);
+                    $sheet->update(['description' => $isDefault ? null : $description]);
+                }
+
+                // Recalculate totals only for lines whose quantity changed.
+                if ((int) $sheet->quantity !== (int) $item['quantity']) {
+                    $estimateService->updateQuantity($sheet, (int) $item['quantity']);
+                }
+            }
+        });
+
+        $this->response_data["status"] = true;
+        $this->response_data["message"] = "Estimate updated successfully.";
+        $this->response_data["data"] = $this->estimateItemsData($estimate);
+        return $this->sendJsonResponse();
+    }
+
+    private function findCompanyEstimate(Request $request, $id): ?Estimate
+    {
+        return Estimate::with('customer')
+            ->whereHas('customer')
+            ->where('id', $id)
+            ->where('company_id', $request->user()->company_id)
+            ->first();
+    }
+
+    private function estimateItemsData(Estimate $estimate): array
+    {
+        $items = EstimateSheet::with('code')
+            ->leftJoin('codes', 'estimate_sheets.code_id', '=', 'codes.id')
+            ->leftJoin('product_groups', 'codes.product_group_id', '=', 'product_groups.id')
+            ->where('estimate_sheets.estimate_id', $estimate->id)
+            ->select('estimate_sheets.*')
+            ->orderBy('product_groups.group_order')
+            ->orderBy('codes.product_group_id')
+            ->orderBy('codes.code_name')
+            ->orderBy('estimate_sheets.id')
+            ->get()
+            ->map(function (EstimateSheet $sheet) {
+                return [
+                    'estimate_sheet_id' => $sheet->id,
+                    'code_id' => $sheet->code_id,
+                    'code_name' => optional($sheet->code)->code_name,
+                    'description' => $sheet->description ?? optional($sheet->code)->description,
+                    'quantity' => $sheet->quantity,
+                    'unit' => $sheet->unit,
+                    'labor_cost' => $sheet->labor_cost,
+                    'material_cost' => $sheet->material_cost,
+                    'row_total' => (int) $sheet->row_total,
+                ];
+            });
+
+        $estimate->has_takeoff = $estimate->takeoffs()->exists();
+
+        return [
+            'estimate' => $estimate->makeHidden(['contract_price', 'extra_work_orders']),
+            'items' => $items,
+            'count' => $items->count(),
+        ];
     }
 
     public function update(Request $request, Estimate $estimate):JsonResponse
@@ -1015,7 +1133,9 @@ class EstimateController extends ResponseController
             $code = Code::where("id",$request->code_id)->first();
             if($code) {
                 $estimateSheet->update([
-                  "code_id" => $code->id
+                  "code_id" => $code->id,
+                  // A custom description belonged to the old code.
+                  "description" => $code->id == $estimateSheet->code_id ? $estimateSheet->description : null
                 ]);
                 if($estimateSheet->quantity){
                     $estimateService->updateQuantity($estimateSheet->refresh(),$estimateSheet->quantity);

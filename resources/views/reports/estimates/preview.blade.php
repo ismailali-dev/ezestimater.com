@@ -176,7 +176,7 @@
 
         <div class="row spec-table">
             <div class="col-1">{{ $sno }}.</div>
-            <div class="col-8">{{ optional($sheet->code)->description }}</div>
+            <div class="col-8">{{ $sheet->display_description }}</div>
             <div class="col-1-5 text-center" style="text-align:right">{{ optional($sheet)->quantity }}</div>
             <div class="col-1-5 text-center" style="text-align:right">{{ optional($sheet)->unit }}</div>
         </div>

@@ -159,7 +159,7 @@
                                 <tbody>
                                 <tr>
                                     <td style="text-align: left; vertical-align: top; width: 1px; white-space: nowrap; padding: 2px 5px; border-bottom: 1px solid #000;">{{$sno}}</td>
-                                    <td style="text-align: left; vertical-align: top; border-bottom: 1px solid #000;">{{$sheet->Code->description}} {{$sheet->quantity}} {{$sheet->unit}} ({{$sheet->Code->code_name}})</td>
+                                    <td style="text-align: left; vertical-align: top; border-bottom: 1px solid #000;">{{$sheet->display_description}} {{$sheet->quantity}} {{$sheet->unit}} ({{$sheet->Code->code_name}})</td>
                                 </tr>
                                 </tbody>
                             </table>
