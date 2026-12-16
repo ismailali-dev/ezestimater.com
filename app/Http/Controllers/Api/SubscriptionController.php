@@ -16,6 +16,7 @@ use App\Services\FirebaseService;
 use App\Models\User; 
 use Stripe\Customer;
 use App\Services\AppEventWebhook;
+use App\Services\BillingEvents;
 use App\Services\PromoCodeService;
 use App\Exceptions\PromoCodeException;
 
@@ -719,6 +720,9 @@ class SubscriptionController extends ResponseController
             return response()->json(['message' => 'User not found'], 404);
         }
     
+        // Marketing billing events. Reporting only: it never changes how the purchase is handled.
+        app(BillingEvents::class)->fromRevenueCat($user, (array) ($data['event'] ?? []));
+
         $platform = strtolower(@$data['event']['store']);
         $productId = @$data['event']['product_id'];
     

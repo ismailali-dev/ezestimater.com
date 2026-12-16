@@ -5,14 +5,32 @@ namespace App\Services;
 use App\Jobs\SendAppEventWebhook;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Builds the payload agreed with marketing for the Make.com app-events webhook
- * and queues it. Events: signed_up, trial_started, trial_ending, upgraded.
+ * and queues it (Event Webhook Spec v1).
+ *
+ * App events:     signed_up, trial_started, trial_ending, upgraded.
+ * Billing events: subscription_started, payment_succeeded, payment_failed,
+ *                 subscription_cancelled, subscription_expired, refunded.
  */
 class AppEventWebhook
 {
-    public const EVENTS = ['signed_up', 'trial_started', 'trial_ending', 'upgraded'];
+    public const PRODUCT = 'ez_estimater';
+
+    public const APP_EVENTS = ['signed_up', 'trial_started', 'trial_ending', 'upgraded'];
+
+    public const BILLING_EVENTS = [
+        'subscription_started', 'payment_succeeded', 'payment_failed',
+        'subscription_cancelled', 'subscription_expired', 'refunded',
+    ];
+
+    public const EVENTS = [
+        'signed_up', 'trial_started', 'trial_ending', 'upgraded',
+        'subscription_started', 'payment_succeeded', 'payment_failed',
+        'subscription_cancelled', 'subscription_expired', 'refunded',
+    ];
 
     /**
      * @param array       $overrides   Fields to force, e.g. ['platform' => 'ios', 'plan' => 'AI Profit'].
@@ -21,7 +39,7 @@ class AppEventWebhook
      */
     public function send(string $event, User $user, array $overrides = [], ?string $idSuffix = null, bool $afterCommit = false): array
     {
-        if (!in_array($event, self::EVENTS, true)) {
+        if (!in_array($event, self::APP_EVENTS, true)) {
             throw new \InvalidArgumentException("Unknown app event: {$event}");
         }
 
@@ -40,6 +58,53 @@ class AppEventWebhook
         dispatch($job);
 
         return $payload;
+    }
+
+    /**
+     * Queue a billing event, at most once per $key however many times the store or
+     * Stripe reports the same thing.
+     *
+     * @param  string $key    What makes this event unique, e.g. a transaction id.
+     * @param  array  $fields Billing fields (plan, amount, ...). Empty values are left out.
+     * @return bool   False when it had already been queued.
+     */
+    public function sendBilling(string $event, User $user, string $key, array $fields): bool
+    {
+        if (!in_array($event, self::BILLING_EVENTS, true)) {
+            throw new \InvalidArgumentException("Unknown billing event: {$event}");
+        }
+
+        $eventId = substr('evt_' . $event . '_ee_' . preg_replace('/[^A-Za-z0-9_.-]/', '', $key), 0, 190);
+
+        $base = $this->basePayload($event, $user);
+        unset($base['plan']); // the base payload describes the free trial, not what was bought
+
+        $payload = array_merge($base, $fields, ['event' => $event, 'event_id' => $eventId]);
+        $payload = array_filter($payload, fn ($value) => $value !== null && $value !== '');
+        if (($payload['platform'] ?? null) === 'unknown') {
+            unset($payload['platform']);
+        }
+
+        return DB::transaction(function () use ($event, $eventId, $user, $payload) {
+            $claimed = DB::table('billing_event_claims')->insertOrIgnore([
+                'event_id' => $eventId,
+                'event' => $event,
+                'user_id' => $user->id,
+                'transaction_id' => $payload['transaction_id'] ?? null,
+                'created_at' => now(),
+            ]);
+            if (!$claimed) {
+                return false;
+            }
+
+            // Retry timing from the event webhook spec: three retries, after 1, 5 and 30 minutes.
+            $job = new SendAppEventWebhook($payload);
+            $job->tries = 4;
+            $job->backoff = [60, 300, 1800];
+            dispatch($job);
+
+            return true;
+        });
     }
 
     public function basePayload(string $event, User $user, ?string $idSuffix = null): array
@@ -61,6 +126,7 @@ class AppEventWebhook
             'event' => $event,
             'event_id' => 'evt_' . $event . '_' . $user->id . ($idSuffix ? '_' . preg_replace('/[^A-Za-z0-9_.-]/', '', $idSuffix) : ''),
             'occurred_at' => now('UTC')->format('Y-m-d\TH:i:s\Z'),
+            'product' => self::PRODUCT,
             'user_id' => (string) $user->id,
             'email' => (string) $user->email,
             'first_name' => (string) ($user->first_name ?? ''),

@@ -33,10 +33,15 @@ return [
         'webhook_secret' => env('REVENUECAT_WEBHOOK_SECRET'),
     ],
 
-    // Make.com scenario that receives app lifecycle events (signed_up, trial_started, trial_ending, upgraded).
+    // Make.com scenario that receives account and billing events (Event Webhook Spec v1).
     'make' => [
         'webhook_url' => env('MAKE_WEBHOOK_URL'),
         'timeout' => env('MAKE_WEBHOOK_TIMEOUT', 15),
+        // Shared key header. Sent only when both the header name and the key are set.
+        'key_header' => env('MAKE_WEBHOOK_KEY_HEADER'),
+        'key' => env('MAKE_WEBHOOK_KEY'),
+        // Sandbox / test-mode purchases are not reported unless this is on (@example.com always is).
+        'send_sandbox' => env('MAKE_SEND_SANDBOX_EVENTS', false),
     ],
 
     'ezsubcontractor' => [

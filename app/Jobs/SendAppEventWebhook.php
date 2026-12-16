@@ -58,9 +58,13 @@ class SendAppEventWebhook implements ShouldQueue
 
         $startedAt = microtime(true);
 
+        $header = config('services.make.key_header');
+        $key = config('services.make.key');
+
         try {
             $response = Http::timeout((int) config('services.make.timeout', 15))
                 ->acceptJson()
+                ->withHeaders($header && $key ? [$header => $key] : [])
                 ->post($url, $this->payload);
         } catch (\Throwable $e) {
             // No HTTP response at all (DNS, timeout, TLS...). Record it, then let the queue retry.
