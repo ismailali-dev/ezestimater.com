@@ -45,12 +45,17 @@ class BillingEvents
         $price = round((float) ($event['price'] ?? 0), 2); // USD; 0 for trials, negative for refunds
         $wasPaidPeriod = strtoupper((string) ($event['period_type'] ?? '')) !== 'TRIAL';
         $productId = (string) ($event['product_id'] ?? '');
+        $membership = Membership::findForStoreProduct(strtolower($storeName), $productId);
 
         $fields = [
             'occurred_at' => $this->time(isset($event['event_timestamp_ms']) ? $event['event_timestamp_ms'] / 1000 : null),
             'platform' => AppEventWebhook::platformFromStore(strtolower($storeName)),
             'plan' => $productId,
-            'billing_period' => $this->storePeriod(strtolower($storeName), $productId),
+            'plan_id' => $membership ? (string) $membership->id : null,
+            'plan_name' => $membership?->title,
+            'billing_period' => $this->period($membership?->getRenewableTypeForProduct(strtolower($storeName), $productId)),
+            // Stays the same across renewals; each charge has its own transaction_id.
+            'subscription_id' => $original,
             'transaction_id' => $transaction,
             'store' => $store,
         ];
@@ -73,14 +78,20 @@ class BillingEvents
                 break;
 
             case 'BILLING_ISSUE':
-                $this->webhook->sendBilling('payment_failed', $user, $eventRef, $fields + $money);
+                // The transaction_id on this notice is an earlier, successful charge, so it is
+                // left out. A failed attempt has its own id.
+                unset($fields['transaction_id']);
+                $this->webhook->sendBilling('payment_failed', $user, $eventRef,
+                    $fields + $money + ['payment_attempt_id' => $eventRef]);
                 break;
 
             case 'CANCELLATION':
                 $reason = strtoupper((string) ($event['cancel_reason'] ?? ''));
                 if ($reason === 'CUSTOMER_SUPPORT') {
-                    // This is how a store refund arrives.
-                    $this->webhook->sendBilling('refunded', $user, $transaction ?: $eventRef, $fields + $money);
+                    // This is how a store refund arrives; transaction_id is the refunded payment.
+                    // Keyed by the notice, not the payment, so a second partial refund is not dropped.
+                    $this->webhook->sendBilling('refunded', $user, $eventRef,
+                        $fields + $money + ['refund_id' => $eventRef]);
                 } elseif ($reason !== 'BILLING_ERROR' && $wasPaidPeriod) {
                     // BILLING_ERROR is a failed charge (payment_failed), not the user cancelling.
                     $this->webhook->sendBilling('subscription_cancelled', $user, $eventRef,
@@ -95,13 +106,6 @@ class BillingEvents
                 }
                 break;
         }
-    }
-
-    private function storePeriod(string $store, string $productId): ?string
-    {
-        return $this->period(
-            Membership::findForStoreProduct($store, $productId)?->getRenewableTypeForProduct($store, $productId)
-        );
     }
 
     private function period(?string $type): ?string

@@ -1102,6 +1102,8 @@ class SubscriptionController extends ResponseController
             app(AppEventWebhook::class)->send('upgraded', $user, [
                 'platform' => AppEventWebhook::platformFromStore($platform),
                 'plan' => $membership->title ?? ($event['entitlement_ids'][0] ?? 'paid'),
+                'plan_id' => (string) $membership->id,
+                'plan_name' => (string) $membership->title,
             ], (string) ($event['original_transaction_id'] ?? ''));
         } catch (\Throwable $e) {
             report($e);

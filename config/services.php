@@ -38,7 +38,7 @@ return [
         'webhook_url' => env('MAKE_WEBHOOK_URL'),
         'timeout' => env('MAKE_WEBHOOK_TIMEOUT', 15),
         // Shared key header. Sent only when both the header name and the key are set.
-        'key_header' => env('MAKE_WEBHOOK_KEY_HEADER'),
+        'key_header' => env('MAKE_WEBHOOK_KEY_HEADER') ?: 'x-make-apikey',
         'key' => env('MAKE_WEBHOOK_KEY'),
         // Sandbox / test-mode purchases are not reported unless this is on (@example.com always is).
         'send_sandbox' => env('MAKE_SEND_SANDBOX_EVENTS', false),
