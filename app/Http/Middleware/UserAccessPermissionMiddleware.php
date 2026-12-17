@@ -26,6 +26,9 @@ class UserAccessPermissionMiddleware
             '/estimate/',
             '/profit-budget/',
             '/material-list/',
+            // AI takeoff (routes/takeoff.php): sub-users (estimators) run takeoffs on the owner's
+            // subscription; every takeoff query is scoped to the shared company_id.
+            '/takeoff/',
             '/forgot-password',
             'api/material-list/{estimate}/email',
             '/export-excel/material/',
