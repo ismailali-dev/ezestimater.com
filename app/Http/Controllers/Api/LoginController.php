@@ -718,6 +718,10 @@ public function verify_code(Request $request): JsonResponse
             }
             $user->save();
 
+            // Shown by the app right after a promo signup. It travels in this response, so it
+            // never depends on push notifications being allowed on the device.
+            $promoConfirmation = null;
+
             // ✅ FREE TRIAL LOGIC (only first time)
             if (!$user->trial_used) {
 
@@ -776,16 +780,27 @@ public function verify_code(Request $request): JsonResponse
                 $appEvents->send('trial_started', $user, [], null, true);
                 
             $title = 'Get Started with EZ Estimater!';
-            $planWords = $signupPromo && $signupPromo['promo_code']->memberships->isNotEmpty()
-                ? $signupPromo['memberships']->pluck('title')->implode(', ')
-                : 'all premium subscriptions';
-            $body = "Enjoy {$trialMonths} months of FREE access to {$planWords}. Start creating estimates and growing your business with full access today!";
+            // Promo-code signups get the end date of the free access in the message, and no
+            // plan names; everyone else keeps the standard wording.
+            $endDateText = $trialEndsAt->format('F j, Y');
+            $accessText = $signupPromo ? "until {$endDateText}" : 'to all premium subscriptions';
+            $body = "Enjoy {$trialMonths} months of FREE access {$accessText}. Start creating estimates and growing your business with full access today!";
             // The app registers its device token only after receiving the auth token below,
             // so the push is sent by a job that waits for the token to appear.
             SendWelcomePushNotification::dispatch($user->id, $title, $body)
                 ->delay(now()->addSeconds(10))->afterCommit();
-                
-                
+
+            if ($signupPromo) {
+                $promoConfirmation = [
+                    'title' => 'Promo code applied!',
+                    'message' => "Your promo code {$signupPromo['promo_code']->code} gives you {$trialMonths} months of FREE access until {$endDateText}.",
+                    'promo_code' => $signupPromo['promo_code']->code,
+                    'months' => $trialMonths,
+                    'expires_on' => $trialEndsAt->toDateString(),
+                    'expires_on_text' => $endDateText,
+                ];
+            }
+
             }
 
             // ✅ Generate token
@@ -813,6 +828,7 @@ public function verify_code(Request $request): JsonResponse
                 $this->response_data["data"]["user"]["promo_code"] = $signupPromo ? $signupPromo['promo_code']->code : null;
                 $this->response_data["data"]["user"]["trial_months"] = $trialMonths ?? null;
                 $this->response_data["data"]["user"]["trial_ends_at"] = $user->trial_ends_at ? Carbon::parse($user->trial_ends_at)->toDateString() : null;
+                $this->response_data["data"]["promo_confirmation"] = $promoConfirmation;
                 return $this->sendJsonResponse();
 
         }
