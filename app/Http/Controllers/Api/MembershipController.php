@@ -138,8 +138,9 @@ class MembershipController extends ResponseController
      * Signup trials are saved as admin-allowed rows that end with the user's trial, so an
      * admin-allowed row ending on any other date was granted from the admin panel.
      * When a user holds several, the one that stays valid longest is the one shown.
-     * Label and expiry stay empty for store purchases; the promo code is read from the row
-     * that decides the plan (the free grant if there is one, otherwise the first row).
+     * Paid (store) plans get an expiry but no label; a row with no end date gives no expiry.
+     * The promo code is read from the row that decides the plan (the free grant if there is
+     * one, otherwise the first row).
      */
     private function accessInfo(?Collection $subscriptions, ?User $user): array
     {
@@ -149,14 +150,22 @@ class MembershipController extends ResponseController
             return $none;
         }
 
+        $validFor = fn ($sub) => $sub->ends_at ? $sub->ends_at->getTimestamp() : PHP_INT_MAX;
+
         $grant = $subscriptions->filter(fn ($sub) => $sub->is_admin_allowed)
-            ->sortByDesc(fn ($sub) => $sub->ends_at ? $sub->ends_at->getTimestamp() : PHP_INT_MAX)
+            ->sortByDesc($validFor)
             ->first();
 
         $promoCode = ($grant ?: $subscriptions->first())?->promoCode?->code;
 
         if (!$grant) {
-            return array_merge($none, ['promo_code' => $promoCode]);
+            // ends_at, not renewable_date: the store webhook moves only ends_at on renewal.
+            $paid = $subscriptions->sortByDesc($validFor)->first();
+
+            return array_merge($none, [
+                'expires_at' => $paid?->ends_at?->toDateString(),
+                'promo_code' => $promoCode,
+            ]);
         }
 
         $label = 'Admin Granted';
