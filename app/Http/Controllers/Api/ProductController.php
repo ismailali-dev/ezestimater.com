@@ -44,7 +44,7 @@ class ProductController extends ResponseController
         
         
       
-        Cache::flush(); // This will remove all cache keys
+        // Cache::flush(); // This will remove all cache keys
     
         $validator = Validator::make(request()->all(), [
             'q' => 'required|string',

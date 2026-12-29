@@ -31,6 +31,12 @@ class Kernel extends ConsoleKernel
             ->weeklyOn(1, '8:00')
             ->timezone('America/Los_Angeles')
             ->withoutOverlapping();
+        // Home Depot prices: 13 products every Monday, Wednesday and Friday night, longest-unchecked first, so the SerpApi
+        // free plan (250 searches a month) is not used up.
+        $schedule->command('homedepot:sync-prices --limit=13')
+            ->cron('0 2 * * 1,3,5')
+            ->timezone('America/Los_Angeles')
+            ->withoutOverlapping();
     }
 
     /**

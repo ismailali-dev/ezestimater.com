@@ -14,14 +14,15 @@ class ProductService
 {
     
     protected $cacheTime = 3600; // Cache time in seconds
+    public const SERPAPI_KEY = 'a6217cf4987727e0374a30ab9efb70e1a4e9ba1e54a11c6ec6355a27e356ed0f';
     
     public function searchableProducts($keyword, $page = 1, $ps = 10,$zip_code = null)
     {
         
         
         $isValidZip = $zip_code && preg_match('/^\d{5}$/', $zip_code);
-        // Create a unique cache key based on the search keyword and page
-        $cacheKey = 'home_depot_search_' . md5($keyword . '_page_' . $page);
+        // One cache entry per keyword, page, page size and ZIP code: results differ by each.
+        $cacheKey = 'home_depot_search_' . md5(implode('|', [$keyword, $page, $ps, $isValidZip ? $zip_code : '']));
     
         // Check if the results are cached
         $cachedResults = Cache::get($cacheKey);
@@ -39,7 +40,7 @@ class ProductService
             $query = [
             'engine' => 'home_depot',
             'q' => $keyword,
-            'api_key' => 'a6217cf4987727e0374a30ab9efb70e1a4e9ba1e54a11c6ec6355a27e356ed0f', // Replace with your actual API key
+            'api_key' => self::SERPAPI_KEY,
             'page' => $page, // Page number
             'ps' => $ps, // Number of items per page
             'offset' => $offset // Offset for products result
@@ -108,7 +109,7 @@ class ProductService
                     'query' => [
                         'engine' => 'home_depot',
                         'q' => $keyword,
-                        'api_key' => 'a6217cf4987727e0374a30ab9efb70e1a4e9ba1e54a11c6ec6355a27e356ed0f',
+                        'api_key' => self::SERPAPI_KEY,
                     ],
                 ]);
                 $status = $response->getStatusCode();
